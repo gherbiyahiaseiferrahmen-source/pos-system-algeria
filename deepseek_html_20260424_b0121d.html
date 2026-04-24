@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" class="">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>OrderFlow Pro • E-commerce Order Management</title>
+    <script src="https://cdn.tailwindcss.com">
+    </script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+                    animation: {
+                        'shimmer': 'shimmer 1.5s infinite',
+                        'slide-up': 'slideUp 0.3s cubic-bezier(0.16,1,0.3,1)',
+                        'slide-down': 'slideDown 0.2s ease-out',
+                        'fade-in': 'fadeIn 0.2s ease-out',
+                        'scale-in': 'scaleIn 0.25s cubic-bezier(0.16,1,0.3,1)',
+                    },
+                    keyframes: {
+                        shimmer: { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } },
+                        slideUp: { '0%': { transform: 'translateY(100%)', opacity: '0' }, '100%': { transform: 'translateY(0)', opacity: '1' } },
+                        slideDown: { '0%': { transform: 'translateY(-20px)', opacity: '0' }, '100%': { transform: 'translateY(0)', opacity: '1' } },
+                        fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+                        scaleIn: { '0%': { transform: 'scale(0.9)', opacity: '0' }, '100%': { transform: 'scale(1)', opacity: '1' } },
+                    },
+                },
+            },
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js">
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js">
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js">
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        :root {
+            --safe-bottom: env(safe-area-inset-bottom, 16px);
+            --glass-bg: rgba(255, 255, 255, 0.72);
+            --glass-border: rgba(255, 255, 255, 0.28);
+            --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
+        }
+        .dark {
+            --glass-bg: rgba(30, 30, 40, 0.78);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+            background: #f0f2f5;
+            transition: background 0.3s, color 0.3s;
+        }
+        .dark body,
+        body.dark-mode {
+            background: #0f1117;
+        }
+        .glass {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--glass-shadow);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+        .screen {
+            display: none;
+            animation: fadeIn 0.22s ease-out;
+        }
+        .screen.active {
+            display: block;
+        }
+        .skeleton {
+            background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 50%, #e5e7eb 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 8px;
+        }
+        .dark .skeleton {
+            background: linear-gradient(90deg, #1f2937 25%, #374151 50%, #1f2937 75%);
+            background-size: 200% 100%;
+        }
+        .toast-enter {
+            animation: slideDown 0.3s ease-out forwards;
+        }
+        .toast-exit {
+            animation: fadeOut 0.25s ease-in forwards;
+        }
+        @keyframes fadeOut {
+            to {
+                opacity: 0;
+                transform: translateY(-12px);
+            }
+        }
+        .bottom-nav {
+            padding-bottom: var(--safe-bottom);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+        }
+        .fab {
+            box-shadow: 0 8px 28px rgba(16, 185, 129, 0.45);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .fab:active {
+            transform: scale(0.91);
+            box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+        }
+        .swipe-card {
+            transition: transform 0.2s ease;
+            touch-action: pan-y;
+        }
+        .swipe-card.swiped {
+            transform: translateX(-90px);
+        }
+        .swipe-actions {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            gap: 6px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+        .swipe-card.swiped .swipe-actions {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9990;
+            background: rgba(0, 0, 0, 0.55);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            animation: fadeIn 0.2s;
+        }
+        .modal-sheet {
+            background: #fff;
+            width: 100%;
+            max-width: 500px;
+            max-height: 92vh;
+            border-radius: 20px 20px 0 0;
+            overflow-y: auto;
+            animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            padding: 20px 16px;
+            padding-bottom: calc(20px + var(--safe-bottom));
+        }
+        .dark .modal-sheet {
+            background: #1a1d28;
+        }
+        @media print {
+            body * {
+                visibility: hidden !important;
+            }
+            #print-invoice-area,
+            #print-invoice-area * {
+                visibility: visible !important;
+            }
+            #print-invoice-area {
+                position: absolute !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 210mm !important;
+                min-height: 297mm !important;
+                padding: 10mm !important;
+                margin: 0 !important;
+                background: #fff !important;
+                color: #000 !important;
+                z-index: 99999 !important;
+            }
+            #print-receipt-area,
+            #print-receipt-area * {
+                visibility: visible !important;
+            }
+            #print-receipt-area {
+                position: absolute !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 80mm !important;
+                min-height: 100mm !important;
+                padding: 4mm !important;
+                margin: 0 !important;
+                background: #fff !important;
+                color: #000 !important;
+                z-index: 99999 !important;
+                font-size: 11px !important;
+            }
+            @page {
+                size: A4;
+                margin: 0;
+            }
+            @page receipt {
+                size: 80mm auto;
+                margin: 0;
+            }
+        }
+        .receipt-width-58 {
+            width: 58mm;
+        }
+        .receipt-width-80 {
+            width: 80mm;
+        }
+        input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .vip-badge {
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+            color: #fff;
+            font-size: 10px;
+            padding: 2px 7px;
+            border-radius: 20px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:right-4 z-[99999] flex flex-col gap-2 pointer-events-none items-end" style="max-width:420px;margin:0 auto;"></div>
+
+    <!-- CONFIRM DIALOG -->
+    <div id="confirm-overlay" class="modal-overlay hidden" onclick="closeConfirm()">
+        <div class="modal-sheet text-center" onclick="event.stopPropagation()" style="max-width:380px;border-radius:20px;margin:auto;max-height:auto;">
+            <div class="text-4xl mb-3" id="confirm-icon">⚠️</div>
+            <p class="font-semibold text-lg mb-2" id="confirm-title">Confirm Action</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mb-5" id="confirm-msg">Are you sure?</p>
+            <div class="flex gap-3">
+                <button onclick="closeConfirm()" class="flex-1 py-2.5 rounded-xl bg-gray-200 dark:bg-gray-700 font-medium text-sm">Cancel</button>
+                <button id="confirm-btn-yes" class="flex-1 py-2.5 rounded-xl bg-red-500 text-white font-semibold text-sm">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRINT PREVIEW MODAL -->
+    <div id="print-preview-overlay" class="modal-overlay hidden" onclick="closePrintPreview()">
+        <div class="modal-sheet" onclick="event.stopPropagation()" style="max-width:600px;max-height:90vh;">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-semibold text-lg" id="print-preview-title">Print Preview</h3>
+                <button onclick="closePrintPreview()" class="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center font-bold">✕</button>
+            </div>
+            <div class="flex gap-2 mb-3 flex-wrap">
+                <button onclick="switchPrintMode('invoice')" id="btn-mode-invoice" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white">📄 Invoice</button>
+                <button onclick="switchPrintMode('receipt')" id="btn-mode-receipt" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-200 dark:bg-gray-700">🧾 Receipt</button>
+                <select id="receipt-width-select" onchange="updateReceiptWidth()" class="px-2 py-1.5 rounded-lg text-xs bg-gray-100 dark:bg-gray-700 hidden">
+                    <option value="58">58mm</option>
+                    <option value="80" selected>80mm</option>
+                </select>
+                <button onclick="doPrint()" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white ml-auto">🖨️ Print</button>
+            </div>
+            <div id="print-preview-scroll" class="bg-white text-black rounded-xl p-4 max-h-[60vh] overflow-y-auto border" style="font-family:monospace;">
+            </div>
+        </div>
+    </div>
+
+    <!-- HIDDEN PRINT AREAS -->
+    <div id="print-invoice-area" style="display:none;position:absolute;left:-9999px;top:0;width:210mm;background:#fff;color:#000;font-family:'Inter',sans-serif;padding:10mm;box-sizing:border-box;"></div>
+    <div id="print-receipt-area" style="display:none;position:absolute;left:-9999px;top:0;background:#fff;color:#000;font-family:'Courier New',monospace;padding:4mm;box-sizing:border-box;"></div>
+
+    <!-- MAIN APP -->
+    <div class="max-w-lg mx-auto min-h-screen flex flex-col relative pb-24">
+
+        <!-- HEADER -->
+        <header class="sticky top-0 z-40 glass px-4 py-3 flex items-center justify-between border-b border-gray-200/60 dark:border-gray-700/40">
+            <div class="flex items-center gap-2">
+                <div class="w-9 h-9 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl flex items-center justify-center text-white font-bold text-sm shadow-lg">OF</div>
+                <h1 class="font-bold text-lg tracking-tight" id="header-title">OrderFlow Pro</h1>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="text-xs bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-semibold" id="currency-badge">$ USD</span>
+                <button onclick="toggleLang()" class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 transition" id="btn-lang">AR</button>
+                <button onclick="toggleDarkMode()" class="w-8 h-8 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 transition text-sm" id="btn-dark">🌙</button>
+                <button onclick="navigateTo('settings')" class="w-8 h-8 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 transition text-sm">⚙️</button>
+            </div>
+        </header>
+
+        <!-- MAIN CONTENT -->
+        <main class="flex-1 px-3 pt-3 overflow-y-auto scrollbar-hide pb-4">
+
+            <!-- DASHBOARD SCREEN -->
+            <section id="screen-dashboard" class="screen active space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="glass rounded-2xl p-3.5">
+                        <p class="text-[10px] text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold" id="dash-total-label">Total Orders</p>
+                        <p class="text-2xl font-extrabold mt-0.5" id="dash-total-orders">0</p>
+                    </div>
+                    <div class="glass rounded-2xl p-3.5">
+                        <p class="text-[10px] text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold" id="dash-revenue-label">Revenue</p>
+                        <p class="text-2xl font-extrabold mt-0.5 text-emerald-600 dark:text-emerald-400" id="dash-revenue">$0</p>
+                    </div>
+                    <div class="glass rounded-2xl p-3.5">
+                        <p class="text-[10px] text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold" id="dash-profit-label">Profit</p>
+                        <p class="text-2xl font-extrabold mt-0.5 text-blue-600 dark:text-blue-400" id="dash-profit">$0</p>
+                    </div>
+                    <div class="glass rounded-2xl p-3.5">
+                        <p class="text-[10px] text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold" id="dash-pending-label">Pending</p>
+                        <p class="text-2xl font-extrabold mt-0.5 text-amber-500" id="dash-pending">0</p>
+                    </div>
+                </div>
+                <div class="glass rounded-2xl p-3.5">
+                    <h3 class="font-semibold text-xs mb-2 uppercase tracking-wider text-gray-500" id="dash-chart-label">Revenue Chart</h3>
+                    <canvas id="revenue-chart" height="160"></canvas>
+                </div>
+                <div class="glass rounded-2xl p-3.5">
+                    <h3 class="font-semibold text-xs mb-2 uppercase tracking-wider text-gray-500" id="dash-recent-label">Recent Orders</h3>
+                    <div id="dash-recent-orders" class="space-y-1.5 max-h-52 overflow-y-auto scrollbar-hide"></div>
+                </div>
+            </section>
+
+            <!-- ORDERS SCREEN -->
+            <section id="screen-orders" class="screen space-y-3">
+                <div class="flex gap-1.5 flex-wrap">
+                    <input type="text" id="order-search" oninput="debouncedRenderOrders()" placeholder="Search name, phone, ID..." class="flex-1 min-w-[120px] px-3 py-2.5 rounded-xl glass text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <select id="order-status-filter" onchange="renderOrders()" class="px-2 py-2.5 rounded-xl glass text-sm focus:outline-none">
+                        <option value="all">All</option>
+                        <option value="Pending">🟡 Pending</option>
+                        <option value="Confirmed">🟠 Confirmed</option>
+                        <option value="Shipped">🔵 Shipped</option>
+                        <option value="Delivered">🟢 Delivered</option>
+                        <option value="Returned">🔴 Returned</option>
+                    </select>
+                </div>
+                <div class="flex gap-1.5 flex-wrap items-center">
+                    <input type="date" id="filter-date-from" onchange="renderOrders()" class="px-2 py-2 rounded-xl glass text-xs focus:outline-none" title="From date">
+                    <span class="text-xs text-gray-400">to</span>
+                    <input type="date" id="filter-date-to" onchange="renderOrders()" class="px-2 py-2 rounded-xl glass text-xs focus:outline-none" title="To date">
+                    <input type="number" id="filter-price-min" onchange="renderOrders()" placeholder="Min $" class="w-16 px-2 py-2 rounded-xl glass text-xs focus:outline-none">
+                    <span class="text-xs text-gray-400">-</span>
+                    <input type="number" id="filter-price-max" onchange="renderOrders()" placeholder="Max $" class="w-16 px-2 py-2 rounded-xl glass text-xs focus:outline-none">
+                    <button onclick="clearFilters()" class="px-2 py-2 rounded-xl bg-gray-200 dark:bg-gray-700 text-xs">Clear</button>
+                </div>
+                <div id="bulk-actions-bar" class="hidden flex gap-2 items-center">
+                    <span class="text-xs font-semibold" id="bulk-count">0 selected</span>
+                    <button onclick="bulkDelete()" class="px-3 py-1.5 rounded-lg bg-red-500 text-white text-xs font-semibold">🗑️ Delete</button>
+                    <button onclick="bulkPrint()" class="px-3 py-1.5 rounded-lg bg-blue-500 text-white text-xs font-semibold">🖨️ Print</button>
+                    <button onclick="toggleBulkMode()" class="px-3 py-1.5 rounded-lg bg-gray-300 dark:bg-gray-600 text-xs">Cancel</button>
+                </div>
+                <button onclick="toggleBulkMode()" class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold hover:underline" id="btn-bulk-toggle">☑️ Select Multiple</button>
+                <div id="orders-list" class="space-y-2.5"></div>
+                <p id="orders-empty" class="text-center text-gray-400 dark:text-gray-500 text-sm py-10 hidden">📭 No orders found.</p>
+            </section>
+
+            <!-- ADD/EDIT ORDER SCREEN (FULL MODAL) -->
+            <section id="screen-add-order" class="screen">
+                <div class="glass rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-bold text-lg" id="add-order-title">New Order</h3>
+                        <button onclick="navigateTo('orders')" class="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center font-bold">✕</button>
+                    </div>
+                    <input type="hidden" id="edit-order-id" value="">
+                    <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Customer Info</p>
+                    <input type="text" id="cust-name" placeholder="Customer Name *" autocomplete="off" oninput="autocompleteCustomer()" class="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <div id="autocomplete-dropdown" class="hidden bg-white dark:bg-gray-700 rounded-xl border shadow-lg max-h-32 overflow-y-auto"></div>
+                    <input type="text" id="cust-phone" placeholder="Phone Number" class="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <input type="text" id="cust-address" placeholder="Address" class="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <textarea id="cust-notes" placeholder="Notes" rows="2" class="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"></textarea>
+                    <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Products <button onclick="addProductRow()" class="text-emerald-600 dark:text-emerald-400 font-bold hover:underline">+ Add</button></p>
+                    <div id="products-container" class="space-y-2"></div>
+                    <div class="flex gap-2 flex-wrap">
+                        <div class="flex-1 min-w-[80px]"><label class="text-[10px] text-gray-500">Discount</label><input type="number" id="discount-value" value="0" min="0" oninput="updateOrderTotal()" class="w-full px-2 py-2 rounded-lg bg-gray-50 dark:bg-gray-700 border text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"></div>
+                        <div><label class="text-[10px] text-gray-500">Type</label><select id="discount-type" onchange="updateOrderTotal()" class="w-full px-2 py-2 rounded-lg bg-gray-50 dark:bg-gray-700 border text-sm"><option value="fixed">$ Fixed</option><option value="percent">% Percent</option></select></div>
+                        <div class="flex-1 min-w-[80px]"><label class="text-[10px] text-gray-500">Shipping</label><input type="number" id="shipping-cost" value="0" min="0" oninput="updateOrderTotal()" class="w-full px-2 py-2 rounded-lg bg-gray-50 dark:bg-gray-700 border text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"></div>
+                    </div>
+                    <div class="flex justify-between items-center pt-2 border-t border-gray-200 dark:border-gray-700">
+                        <span class="font-bold text-sm">Total:</span>
+                        <span class="font-extrabold text-xl text-emerald-600 dark:text-emerald-400" id="order-total-display">$0.00</span>
+                    </div>
+                    <div class="text-xs text-gray-500">Profit: <span id="order-profit-display" class="font-semibold text-blue-600">$0.00</span></div>
+                    <div class="flex gap-2">
+                        <select id="order-status-select" class="flex-1 px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-700 border text-sm focus:outline-none">
+                            <option value="Pending">🟡 Pending</option><option value="Confirmed">🟠 Confirmed</option><option value="Shipped">🔵 Shipped</option><option value="Delivered">🟢 Delivered</option><option value="Returned">🔴 Returned</option>
+                        </select>
+                        <select id="order-paid-select" class="px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-700 border text-sm focus:outline-none">
+                            <option value="unpaid">❌ Unpaid</option><option value="paid">✅ Paid</option>
+                        </select>
+                    </div>
+                    <button onclick="saveOrder()" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 active:scale-[0.97] transition shadow-lg" id="btn-save-order">💾 Save Order</button>
+                    <button onclick="navigateTo('orders')" class="w-full py-2.5 rounded-xl bg-gray-200 dark:bg-gray-700 text-sm font-medium hover:bg-gray-300 dark:hover:bg-gray-600 transition">Cancel</button>
+                </div>
+            </section>
+
+            <!-- ANALYTICS SCREEN -->
+            <section id="screen-analytics" class="screen space-y-3">
+                <div class="glass rounded-2xl p-3.5">
+                    <h3 class="font-semibold text-xs mb-2 uppercase tracking-wider text-gray-500">Revenue & Profit</h3>
+                    <canvas id="analytics-chart" height="200"></canvas>
+                </div>
+                <div class="glass rounded-2xl p-3.5">
+                    <h3 class="font-semibold text-xs mb-2 uppercase tracking-wider text-gray-500">Top Products</h3>
+                    <canvas id="top-products-chart" height="180"></canvas>
+                </div>
+                <div class="glass rounded-2xl p-3.5">
+                    <h3 class="font-semibold text-xs mb-2 uppercase tracking-wider text-gray-500">Top Customers</h3>
+                    <div id="top-customers-list" class="space-y-1.5 max-h-40 overflow-y-auto scrollbar-hide"></div>
+                </div>
+            </section>
+
+            <!-- SETTINGS SCREEN -->
+            <section id="screen-settings" class="screen space-y-3">
+                <div class="glass rounded-2xl p-4 space-y-3">
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Store Settings</p>
+                    <input type="text" id="setting-store-name" placeholder="Store Name" value="OrderFlow Pro" class="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-700 border text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <div><label class="text-xs text-gray-500">Logo (emoji/text)</label><input type="text" id="setting-store-logo" value="🛍️" class="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-700 border text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></div>
+                    <div><label class="text-xs text-gray-500">Currency</label><select id="setting-currency" class="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-700 border text-sm"><option value="$">$ USD</option><option value="€">€ EUR</option><option value="﷼">﷼ SAR</option><option value="د.إ">د.إ AED</option></select></div>
+                    <div><label class="text-xs text-gray-500">Default Print Mode</label><select id="setting-print-mode" class="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-700 border text-sm"><option value="invoice">📄 Invoice (A4)</option><option value="receipt">🧾 Receipt (80mm)</option></select></div>
+                    <button onclick="saveSettings()" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition">💾 Save Settings</button>
+                </div>
+                <div class="glass rounded-2xl p-4 space-y-3">
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Data Management</p>
+                    <button onclick="exportData()" class="w-full py-2.5 rounded-xl bg-gray-200 dark:bg-gray-700 text-sm font-medium hover:bg-gray-300 dark:hover:bg-gray-600 transition">📥 Export Backup (JSON)</button>
+                    <button onclick="document.getElementById('import-file-input').click()" class="w-full py-2.5 rounded-xl bg-gray-200 dark:bg-gray-700 text-sm font-medium hover:bg-gray-300 dark:hover:bg-gray-600 transition">📤 Restore Backup</button>
+                    <input type="file" id="import-file-input" accept=".json" onchange="importData(event)" class="hidden">
+                    <button onclick="resetAllData()" class="w-full py-2.5 rounded-xl bg-red-500 text-white font-semibold text-sm hover:bg-red-600 transition">🗑️ Reset All Data</button>
+                </div>
+                <div class="glass rounded-2xl p-4">
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Keyboard Shortcuts</p>
+                    <p class="text-xs text-gray-500">Ctrl+N → New Order · Ctrl+F → Search · Ctrl+E → Export · Esc → Close</p>
+                </div>
+            </section>
+        </main>
+
+        <!-- FLOATING ACTION BUTTON -->
+        <button onclick="navigateTo('add-order')" class="fab fixed bottom-24 right-4 z-50 w-14 h-14 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-full flex items-center justify-center text-white text-2xl shadow-2xl hover:scale-105 active:scale-90 transition" style="max-width:56px;margin:0 auto;left:50%;transform:translateX(180px);" title="New Order (Ctrl+N)">+</button>
+
+        <!-- BOTTOM NAVIGATION -->
+        <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-50 glass border-t border-gray-200/60 dark:border-gray-700/40 flex items-center justify-around px-2 py-1.5 max-w-lg mx-auto rounded-t-2xl shadow-[0_-4px_24px_rgba(0,0,0,0.06)]" style="padding-bottom:calc(8px + var(--safe-bottom));">
+            <button onclick="navigateTo('dashboard')" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition text-emerald-600 dark:text-emerald-400 min-w-[52px]" data-screen="dashboard">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5" stroke-width="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.5" stroke-width="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke-width="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.5" stroke-width="1.8"/></svg>
+                <span class="text-[10px] font-semibold">Home</span>
+            </button>
+            <button onclick="navigateTo('orders')" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition text-gray-500 dark:text-gray-400 min-w-[52px]" data-screen="orders">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2" stroke-width="1.8" stroke-linecap="round"/><line x1="9" y1="12" x2="15" y2="12" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <span class="text-[10px] font-semibold">Orders</span>
+            </button>
+            <button onclick="navigateTo('analytics')" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition text-gray-500 dark:text-gray-400 min-w-[52px]" data-screen="analytics">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="5" r="1.5" stroke-width="1.8"/></svg>
+                <span class="text-[10px] font-semibold">Analytics</span>
+            </button>
+            <button onclick="navigateTo('settings')" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition text-gray-500 dark:text-gray-400 min-w-[52px]" data-screen="settings">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke-width="1.8"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <span class="text-[10px] font-semibold">Settings</span>
+            </button>
+        </nav>
+    </div>
+
+    <script>
+        (function() {
+            // ============ STATE ============
+            const DATA_VERSION = 2;
+            const STORAGE_KEY = 'orderflow_pro_v2';
+            let state = {
+                orders: [],
+                customers: [],
+                settings: { storeName: 'OrderFlow Pro', storeLogo: '🛍️', currency: '$', defaultPrintMode: 'invoice',
+                    darkMode: false, language: 'en', receiptWidth: '80' },
+                bulkMode: false,
+                bulkSelected: new Set(),
+                currentPrintMode: 'invoice',
+                currentPrintOrderId: null,
+                confirmCallback: null,
+            };
+
+            function loadState() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed._version === DATA_VERSION) {
+                            state.orders = parsed.orders || [];
+                            state.customers = parsed.customers || [];
+                            state.settings = { ...state.settings, ...(parsed.settings || {}) };
+                        } else { seedDemo(); }
+                    } else { seedDemo(); }
+                } catch (e) { seedDemo(); }
+            }
+
+            function saveState() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({ _version: DATA_VERSION, orders: state.orders,
+                        customers: state.customers, settings: state.settings }));
+                } catch (e) { showToast('Storage full!', 'error'); }
+            }
+
+            function seedDemo() {
+                const n = Date.now();
+                state.orders = [
+                    { id: 'ORD-' + (n - 86400000 * 10).toString(36).toUpperCase().slice(-6), customerName: 'Ahmed Al-Rashid',
+                        customerPhone: '+966501234567', customerAddress: 'Riyadh, King Fahd Rd',
+                        customerNotes: 'Call before delivery', products: [{ name: 'Wireless Earbuds', qty: 2, price: 89.99,
+                            cost: 45 }, { name: 'Phone Case', qty: 1, price: 19.99, cost: 8 }], status: 'Delivered',
+                        discount: { type: 'fixed', value: 5 }, shippingCost: 10, total: 214.97, profit: 111.97,
+                        isPaid: true, createdAt: new Date(n - 86400000 * 10).toISOString() },
+                    { id: 'ORD-' + (n - 86400000 * 3).toString(36).toUpperCase().slice(-6), customerName: 'Fatima Hassan',
+                        customerPhone: '+966502345678', customerAddress: 'Jeddah, Corniche',
+                        customerNotes: '', products: [{ name: 'Laptop Stand', qty: 1, price: 149, cost: 70 }, { name: 'USB-C Hub',
+                            qty: 2, price: 45, cost: 20 }], status: 'Shipped', discount: { type: 'percent', value: 10 },
+                        shippingCost: 0, total: 215.10, profit: 89.10, isPaid: true, createdAt: new Date(n - 86400000 * 3)
+                            .toISOString() },
+                    { id: 'ORD-' + (n - 86400000).toString(36).toUpperCase().slice(-6), customerName: 'Mohammed Nour',
+                        customerPhone: '+966503456789', customerAddress: 'Dammam',
+                        customerNotes: 'Gift wrap', products: [{ name: 'Perfume Set', qty: 1, price: 320, cost: 180 }],
+                        status: 'Pending', discount: { type: 'fixed', value: 0 }, shippingCost: 15, total: 335,
+                        profit: 140, isPaid: false, createdAt: new Date(n - 86400000).toISOString() },
+                ];
+                state.customers = [
+                    { name: 'Ahmed Al-Rashid', phone: '+966501234567', address: 'Riyadh, King Fahd Rd',
+                        notes: 'Call before delivery', orderCount: 3 },
+                    { name: 'Fatima Hassan', phone: '+966502345678', address: 'Jeddah, Corniche', notes: '',
+                        orderCount: 1 },
+                    { name: 'Mohammed Nour', phone: '+966503456789', address: 'Dammam', notes: 'Gift wrap',
+                    orderCount: 2 },
+                ];
+                saveState();
+            }
+
+            // ============ HELPERS ============
+            function genOrderId() { return 'ORD-' + Date.now().toString(36).toUpperCase().slice(-8); }
+
+            function fmtCurrency(amt) { return (state.settings.currency || '$') + parseFloat(amt || 0).toFixed(2); }
+
+            function getStatusInfo(s) {
+                const map = { 'Pending': { dot: '🟡', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' },
+                    'Confirmed': { dot: '🟠',
+                        cls: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300' },
+                    'Shipped': { dot: '🔵', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' },
+                    'Delivered': { dot: '🟢',
+                    cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
+                    'Returned': { dot: '🔴', cls: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' } };
+                return map[s] || { dot: '⚪', cls: 'bg-gray-100 text-gray-700' };
+            }
+
+            function calcOrderTotal(products, discount, shipping) {
+                let subtotal = products.reduce((s, p) => s + p.qty * p.price, 0);
+                if (discount.type === 'percent') subtotal -= subtotal * (discount.value / 100);
+                else subtotal -= discount.value;
+                return Math.max(0, subtotal + (shipping || 0));
+            }
+
+            function calcOrderProfit(products, discount) {
+                let profit = products.reduce((s, p) => s + p.qty * ((p.price || 0) - (p.cost || 0)), 0);
+                if (discount.type === 'percent') profit -= (products.reduce((s, p) => s + p.qty * p.price, 0)) * (discount
+                    .value / 100);
+                else profit -= discount.value;
+                return Math.max(0, profit);
+            }
+
+            // ============ TOAST ============
+            function showToast(msg, type = 'info') {
+                const c = document.getElementById('toast-container');
+                const t = document.createElement('div');
+                const bg = type === 'error' ? 'bg-red-500' : type === 'success' ? 'bg-emerald-600' :
+                    'bg-gray-800 dark:bg-gray-700';
+                t.className =
+                    `toast-enter ${bg} text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-xl pointer-events-auto flex items-center gap-2`;
+                t.innerHTML =
+                    `<span>${type==='error'?'⚠️':type==='success'?'✅':'ℹ️'}</span><span>${msg}</span>`;
+                c.appendChild(t);
+                setTimeout(() => { t.classList.add('toast-exit');
+                    setTimeout(() => t.remove(), 250); }, 2200);
+            }
+
+            // ============ CONFIRM DIALOG ============
+            function showConfirm(title, msg, icon, callback) {
+                document.getElementById('confirm-title').textContent = title;
+                document.getElementById('confirm-msg').textContent = msg;
+                document.getElementById('confirm-icon').textContent = icon || '⚠️';
+                document.getElementById('confirm-overlay').classList.remove('hidden');
+                state.confirmCallback = callback;
+                document.getElementById('confirm-btn-yes').onclick = () => { closeConfirm(); if (state.confirmCallback)
+                        state.confirmCallback();
+                    state.confirmCallback = null; };
+            }
+
+            function closeConfirm() { document.getElementById('confirm-overlay').classList.add('hidden');
+                state.confirmCallback = null; }
+
+            // ============ NAVIGATION ============
+            let currentScreen = 'dashboard';
+
+            function navigateTo(screen) {
+                if (screen === 'add-order') resetOrderForm();
+                if (screen === 'orders') state.bulkMode = false;
+                state.bulkSelected.clear();
+                document.getElementById('bulk-actions-bar')?.classList.add('hidden');
+                currentScreen = screen;
+                document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+                const target = document.getElementById('screen-' + screen);
+                if (target) target.classList.add('active');
+                document.querySelectorAll('.nav-btn').forEach(b => {
+                    const ds = b.getAttribute('data-screen');
+                    if (ds === screen) { b.classList.remove('text-gray-500', 'dark:text-gray-400');
+                        b.classList.add('text-emerald-600', 'dark:text-emerald-400'); } else { b.classList.remove(
+                            'text-emerald-600', 'dark:text-emerald-400');
+                        b.classList.add('text-gray-500', 'dark:text-gray-400'); }
+                });
+                refreshScreen(screen);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            function refreshScreen(s) {
+                if (s === 'dashboard') renderDashboard();
+                if (s === 'orders') renderOrders();
+                if (s === 'analytics') renderAnalytics();
+                if (s === 'settings') renderSettings();
+            }
+
+            // ============ DASHBOARD ============
+            function renderDashboard() {
+                const total = state.orders.length;
+                const rev = state.orders.reduce((s, o) => s + o.total, 0);
+                const prof = state.orders.reduce((s, o) => s + (o.profit || 0), 0);
+                const pending = state.orders.filter(o => o.status === 'Pending' || o.status === 'Confirmed').length;
+                document.getElementById('dash-total-orders').textContent = total;
+                document.getElementById('dash-revenue').textContent = fmtCurrency(rev);
+                document.getElementById('dash-profit').textContent = fmtCurrency(prof);
+                document.getElementById('dash-pending').textContent = pending;
+                const recent = [...state.orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 6);
+                document.getElementById('dash-recent-orders').innerHTML = recent.length ? recent.map(o => `
+              <div class="flex items-center justify-between py-1.5 border-b border-gray-100 dark:border-gray-700/50 last:border-0 cursor-pointer" onclick="navigateTo('orders')">
+                <div class="min-w-0"><span class="text-xs font-mono font-semibold text-gray-500">${o.id}</span><span class="text-sm ml-2 truncate">${o.customerName}</span></div>
+                <span class="text-sm font-bold flex-shrink-0">${fmtCurrency(o.total)}</span>
+              </div>`).join('') :
+                    '<p class="text-gray-400 text-sm text-center py-4">No orders yet</p>';
+                renderRevenueChart();
+            }
+
+            function renderRevenueChart() {
+                const ctx = document.getElementById('revenue-chart')?.getContext('2d');
+                if (!ctx) return;
+                if (window._revChart) window._revChart.destroy();
+                const days = [];
+                const revData = [];
+                const profData = [];
+                for (let i = 6; i >= 0; i--) {
+                    const d = new Date(Date.now() - i * 86400000);
+                    days.push(d.toLocaleDateString('en', { weekday: 'short' }));
+                    const dayOrders = state.orders.filter(o => new Date(o.createdAt).toDateString() === d.toDateString());
+                    revData.push(dayOrders.reduce((s, o) => s + o.total, 0));
+                    profData.push(dayOrders.reduce((s, o) => s + (o.profit || 0), 0));
+                }
+                window._revChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: { labels: days,
+                        datasets: [{ label: 'Revenue', data: revData, backgroundColor: '#10b98180',
+                            borderRadius: 6 }, { label: 'Profit', data: profData, backgroundColor: '#3b82f680',
+                            borderRadius: 6 }] },
+                    options: { responsive: true, plugins: { legend: { labels: { font: { size: 10 } } } },
+                        scales: { y: { beginAtZero: true, ticks: { font: { size: 9 } } },
+                        x: { ticks: { font: { size: 9 } } } }, maintainAspectRatio: false },
+                });
+            }
+
+            // ============ ORDERS ============
+            let debounceTimer;
+
+            function debouncedRenderOrders() { clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(renderOrders, 250); }
+
+            function renderOrders() {
+                const search = (document.getElementById('order-search')?.value || '').toLowerCase();
+                const statusF = document.getElementById('order-status-filter')?.value || 'all';
+                const dateFrom = document.getElementById('filter-date-from')?.value;
+                const dateTo = document.getElementById('filter-date-to')?.value;
+                const priceMin = parseFloat(document.getElementById('filter-price-min')?.value) || null;
+                const priceMax = parseFloat(document.getElementById('filter-price-max')?.value) || null;
+                let filtered = [...state.orders];
+                if (search) filtered = filtered.filter(o => o.id.toLowerCase().includes(search) || o.customerName
+                    .toLowerCase().includes(search) || o.customerPhone.includes(search));
+                if (statusF !== 'all') filtered = filtered.filter(o => o.status === statusF);
+                if (dateFrom) filtered = filtered.filter(o => new Date(o.createdAt) >= new Date(dateFrom));
+                if (dateTo) filtered = filtered.filter(o => new Date(o.createdAt) <= new Date(dateTo + 'T23:59:59'));
+                if (priceMin !== null) filtered = filtered.filter(o => o.total >= priceMin);
+                if (priceMax !== null) filtered = filtered.filter(o => o.total <= priceMax);
+                filtered.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+                const container = document.getElementById('orders-list');
+                const empty = document.getElementById('orders-empty');
+                if (filtered.length === 0) { container.innerHTML = '';
+                    empty.classList.remove('hidden'); } else { empty.classList.add('hidden');
+                    container.innerHTML = filtered.map(o => {
+                        const si = getStatusInfo(o.status);
+                        const isVip = (state.customers.find(c => c.phone === o.customerPhone)?.orderCount || 0) >= 3;
+                        return `
+                <div class="glass rounded-2xl p-3.5 relative swipe-card" data-order-id="${o.id}" id="card-${o.id}">
+                  <div class="swipe-actions flex flex-col gap-1">
+                    <button onclick="editOrder('${o.id}')" class="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs">✏️</button>
+                    <button onclick="deleteOrder('${o.id}')" class="w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center text-xs">🗑️</button>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      ${state.bulkMode ? `<input type="checkbox" onchange="toggleBulkSelect('${o.id}')" ${state.bulkSelected.has(o.id)?'checked':''} class="w-4 h-4">` : ''}
+                      <span class="text-xs font-mono font-bold text-gray-500">${o.id}</span>
+                      ${isVip ? '<span class="vip-badge">VIP</span>' : ''}
+                    </div>
+                    <span class="text-xs px-2 py-0.5 rounded-full font-semibold ${si.cls}">${si.dot} ${o.status}</span>
+                  </div>
+                  <div class="flex items-center justify-between mt-1.5">
+                    <div><p class="font-semibold text-sm">${o.customerName}</p><p class="text-[10px] text-gray-500">${o.customerPhone}</p></div>
+                    <p class="font-bold text-lg">${fmtCurrency(o.total)}</p>
+                  </div>
+                  <p class="text-[10px] text-gray-400 mt-1">${o.products.length} items · ${new Date(o.createdAt).toLocaleDateString()} · ${o.isPaid?'✅ Paid':'❌ Unpaid'}</p>
+                  <div class="flex gap-1.5 flex-wrap mt-2">
+                    <button onclick="editOrder('${o.id}')" class="px-2.5 py-1 text-[10px] rounded-lg bg-gray-100 dark:bg-gray-700 font-semibold">✏️ Edit</button>
+                    <button onclick="printOrder('${o.id}')" class="px-2.5 py-1 text-[10px] rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-semibold">🖨️ Print</button>
+                    <button onclick="duplicateOrder('${o.id}')" class="px-2.5 py-1 text-[10px] rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 font-semibold">📋 Dup</button>
+                    <button onclick="cycleStatus('${o.id}')" class="px-2.5 py-1 text-[10px] rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-semibold">↻ Status</button>
+                  </div>
+                </div>`;
+                    }).join('');
+                    attachSwipeListeners();
+                }
+                updateBulkUI();
+            }
+
+            function attachSwipeListeners() {
+                document.querySelectorAll('.swipe-card').forEach(card => {
+                    let startX = 0;
+                    card.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
+                    card.addEventListener('touchend', e => {
+                        const dx = e.changedTouches[0].clientX - startX;
+                        if (dx < -50) card.classList.add('swiped');
+                        else if (dx > 30) card.classList.remove('swiped');
+                    });
+                    card.addEventListener('click', function(e) {
+                        if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return;
+                        if (this.classList.contains('swiped')) { this.classList.remove('swiped'); } else if (
+                            state.bulkMode) { const oid = this.dataset.orderId;
+                            toggleBulkSelect(oid); }
+                    });
+                });
+            }
+
+            function toggleBulkMode() {
+                state.bulkMode = !state.bulkMode;
+                state.bulkSelected.clear();
+                document.getElementById('bulk-actions-bar')?.classList.toggle('hidden', !state.bulkMode);
+                document.getElementById('btn-bulk-toggle').textContent = state.bulkMode ? '☑️ Cancel Selection' :
+                    '☑️ Select Multiple';
+                document.querySelectorAll('.swipe-card').forEach(c => c.classList.remove('swiped'));
+                renderOrders();
+            }
+
+            function toggleBulkSelect(oid) {
+                if (state.bulkSelected.has(oid)) state.bulkSelected.delete(oid);
+                else state.bulkSelected.add(oid);
+                updateBulkUI();
+            }
+
+            function updateBulkUI() {
+                const bar = document.getElementById('bulk-actions-bar');
+                const countEl = document.getElementById('bulk-count');
+                if (state.bulkMode && bar) {
+                    bar.classList.remove('hidden');
+                    if (countEl) countEl.textContent = state.bulkSelected.size + ' selected';
+                } else if (bar && !state.bulkMode) bar.classList.add('hidden');
+            }
+
+            function bulkDelete() {
+                if (state.bulkSelected.size === 0) return;
+                showConfirm('Delete Orders', `Delete ${state.bulkSelected.size} order(s)?`, '🗑️', () => {
+                    state.orders = state.orders.filter(o => !state.bulkSelected.has(o.id));
+                    state.bulkSelected.clear();
+                    state.bulkMode = false;
+                    saveState();
+                    renderOrders();
+                    renderDashboard();
+                    showToast('Orders deleted.', 'error');
+                });
+            }
+
+            function bulkPrint() {
+                state.bulkSelected.forEach(oid => printOrder(oid));
+            }
+
+            function clearFilters() {
+                document.getElementById('filter-date-from').value = '';
+                document.getElementById('filter-date-to').value = '';
+                document.getElementById('filter-price-min').value = '';
+                document.getElementById('filter-price-max').value = '';
+                document.getElementById('order-status-filter').value = 'all';
+                document.getElementById('order-search').value = '';
+                renderOrders();
+            }
+
+            function cycleStatus(oid) {
+                const order = state.orders.find(o => o.id === oid);
+                if (!order) return;
+                const statuses = ['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Returned'];
+                const idx = statuses.indexOf(order.status);
+                order.status = statuses[(idx + 1) % statuses.length];
+                saveState();
+                renderOrders();
+                renderDashboard();
+                showToast(`${oid} → ${order.status}`, 'success');
+            }
+
+            function duplicateOrder(oid) {
+                const orig = state.orders.find(o => o.id === oid);
+                if (!orig) return;
+                const nu = { ...orig, id: genOrderId(), createdAt: new Date().toISOString(), status: 'Pending',
+                    isPaid: false };
+                state.orders.push(nu);
+                saveState();
+                renderOrders();
+                renderDashboard();
+                showToast('Duplicated: ' + nu.id, 'success');
+            }
+
+            function deleteOrder(oid) {
+                showConfirm('Delete Order', 'Delete ' + oid + '?', '🗑️', () => {
+                    state.orders = state.orders.filter(o => o.id !== oid);
+                    saveState();
+                    renderOrders();
+                    renderDashboard();
+                    showToast('Deleted: ' + oid, 'error');
+                });
+            }
+
+            // ============ ADD/EDIT ORDER ============
+            function resetOrderForm() {
+                document.getElementById('edit-order-id').value = '';
+                document.getElementById('cust-name').value = '';
+                document.getElementById('cust-phone').value = '';
+                document.getElementById('cust-address').value = '';
+                document.getElementById('cust-notes').value = '';
+                document.getElementById('order-status-select').value = 'Pending';
+                document.getElementById('order-paid-select').value = 'unpaid';
+                document.getElementById('discount-value').value = 0;
+                document.getElementById('discount-type').value = 'fixed';
+                document.getElementById('shipping-cost').value = 0;
+                document.getElementById('add-order-title').textContent = 'New Order';
+                document.getElementById('btn-save-order').textContent = '💾 Save Order';
+                document.getElementById('products-container').innerHTML = '';
+                addProductRow();
+                updateOrderTotal();
+                document.getElementById('autocomplete-dropdown').classList.add('hidden');
+            }
+
+            function addProductRow(name = '', qty = 1, price = 0, cost = 0) {
+                const c = document.getElementById('products-container');
+                const div = document.createElement('div');
+                div.className = 'flex gap-1.5 items-center product-row flex-wrap';
+                div.innerHTML = `
+              <input type="text" value="${name}" placeholder="Product" class="flex-1 min-w-[70px] px-2 py-2 rounded-lg bg-gray-50 dark:bg-gray-700 border text-xs prod-name focus:outline-none focus:ring-1 focus:ring-emerald-500">
+              <input type="number" value="${qty}" min="1" class="w-12 px-1 py-2 rounded-lg bg-gray-50 dark:bg-gray-700 border text-xs text-center prod-qty focus:outline-none" oninput="updateOrderTotal()">
+              <input type="number" value="${price}" min="0" step="0.01" placeholder="Price" class="w-16 px-1 py-2 rounded-lg bg-gray-50 dark:bg-gray-700 border text-xs prod-price focus:outline-none" oninput="updateOrderTotal()">
+              <input type="number" value="${cost}" min="0" step="0.01" placeholder="Cost" class="w-14 px-1 py-2 rounded-lg bg-gray-50 dark:bg-gray-700 border text-xs prod-cost focus:outline-none" oninput="updateOrderTotal()">
+              <button onclick="this.closest('.product-row').remove();updateOrderTotal();" class="w-7 h-7 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-500 font-bold text-sm flex-shrink-0">×</button>`;
+                c.appendChild(div);
+                updateOrderTotal();
+            }
+
+            function updateOrderTotal() {
+                const rows = document.querySelectorAll('#products-container .product-row');
+                let subtotal = 0;
+                let totalCost = 0;
+                rows.forEach(r => {
+                    const q = parseFloat(r.querySelector('.prod-qty')?.value) || 0;
+                    const p = parseFloat(r.querySelector('.prod-price')?.value) || 0;
+                    const cst = parseFloat(r.querySelector('.prod-cost')?.value) || 0;
+                    subtotal += q * p;
+                    totalCost += q * cst;
+                });
+                const discType = document.getElementById('discount-type')?.value || 'fixed';
+                const discVal = parseFloat(document.getElementById('discount-value')?.value) || 0;
+                const shipping = parseFloat(document.getElementById('shipping-cost')?.value) || 0;
+                let discAmt = discType === 'percent' ? subtotal * (discVal / 100) : discVal;
+                const total = Math.max(0, subtotal - discAmt + shipping);
+                const profit = Math.max(0, (subtotal - totalCost) - discAmt);
+                document.getElementById('order-total-display').textContent = fmtCurrency(total);
+                document.getElementById('order-profit-display').textContent = fmtCurrency(profit);
+                return { total, profit, subtotal, totalCost, discAmt };
+            }
+
+            function autocompleteCustomer() {
+                const name = document.getElementById('cust-name').value.trim().toLowerCase();
+                const dropdown = document.getElementById('autocomplete-dropdown');
+                if (name.length < 2) { dropdown.classList.add('hidden'); return; }
+                const matches = state.customers.filter(c => c.name.toLowerCase().includes(name) || c.phone.includes(
+                    name));
+                if (matches.length === 0) { dropdown.classList.add('hidden'); return; }
+                dropdown.innerHTML = matches.map(c => `
+              <div class="px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer text-sm flex items-center justify-between" onclick="fillCustomer('${c.name.replace(/'/g,"\\'")}','${c.phone}','${c.address.replace(/'/g,"\\'")}','${(c.notes||'').replace(/'/g,"\\'")}')">
+                <span>${c.name} · ${c.phone}</span><span class="text-[10px] text-gray-400">${c.orderCount||0} orders</span>
+              </div>`).join('');
+                dropdown.classList.remove('hidden');
+            }
+
+            function fillCustomer(name, phone, address, notes) {
+                document.getElementById('cust-name').value = name;
+                document.getElementById('cust-phone').value = phone;
+                document.getElementById('cust-address').value = address;
+                document.getElementById('cust-notes').value = notes;
+                document.getElementById('autocomplete-dropdown').classList.add('hidden');
+            }
+
+            function editOrder(oid) {
+                const o = state.orders.find(o => o.id === oid);
+                if (!o) return;
+                document.getElementById('edit-order-id').value = o.id;
+                document.getElementById('cust-name').value = o.customerName;
+                document.getElementById('cust-phone').value = o.customerPhone;
+                document.getElementById('cust-address').value = o.customerAddress || '';
+                document.getElementById('cust-notes').value = o.customerNotes || '';
+                document.getElementById('order-status-select').value = o.status;
+                document.getElementById('order-paid-select').value = o.isPaid ? 'paid' : 'unpaid';
+                document.getElementById('discount-value').value = o.discount?.value || 0;
+                document.getElementById('discount-type').value = o.discount?.type || 'fixed';
+                document.getElementById('shipping-cost').value = o.shippingCost || 0;
+                document.getElementById('add-order-title').textContent = 'Edit: ' + o.id;
+                document.getElementById('btn-save-order').textContent = '💾 Update Order';
+                const pc = document.getElementById('products-container');
+                pc.innerHTML = '';
+                o.products.forEach(p => addProductRow(p.name, p.qty, p.price, p.cost || 0));
+                if (o.products.length === 0) addProductRow();
+                updateOrderTotal();
+                navigateTo('add-order');
+            }
+
+            function saveOrder() {
+                const editId = document.getElementById('edit-order-id').value;
+                const cn = document.getElementById('cust-name').value.trim();
+                const cp = document.getElementById('cust-phone').value.trim();
+                if (!cn) { showToast('Customer name required', 'error'); return; }
+                const rows = document.querySelectorAll('#products-container .product-row');
+                const products = [];
+                rows.forEach(r => {
+                    const n = r.querySelector('.prod-name')?.value.trim();
+                    const q = parseFloat(r.querySelector('.prod-qty')?.value) || 0;
+                    const p = parseFloat(r.querySelector('.prod-price')?.value) || 0;
+                    const cst = parseFloat(r.querySelector('.prod-cost')?.value) || 0;
+                    if (n && q > 0) products.push({ name: n, qty: q, price: p, cost: cst });
+                });
+                if (products.length === 0) { showToast('Add at least one product', 'error'); return; }
+                const { total, profit } = updateOrderTotal();
+                const orderData = {
+                    customerName: cn,
+                    customerPhone: cp,
+                    customerAddress: document.getElementById('cust-address').value.trim(),
+                    customerNotes: document.getElementById('cust-notes').value.trim(),
+                    products,
+                    status: document.getElementById('order-status-select').value,
+                    isPaid: document.getElementById('order-paid-select').value === 'paid',
+                    discount: { type: document.getElementById('discount-type').value, value: parseFloat(document
+                            .getElementById('discount-value').value) || 0 },
+                    shippingCost: parseFloat(document.getElementById('shipping-cost').value) || 0,
+                    total,
+                    profit,
+                };
+                if (editId) {
+                    const idx = state.orders.findIndex(o => o.id === editId);
+                    if (idx >= 0) { state.orders[idx] = { ...state.orders[idx], ...orderData };
+                        showToast('Updated: ' + editId, 'success'); }
+                } else {
+                    const nu = { ...orderData, id: genOrderId(), createdAt: new Date().toISOString() };
+                    state.orders.push(nu);
+                    showToast('Created: ' + nu.id, 'success');
+                }
+                // Upsert customer
+                const existing = state.customers.find(c => c.phone === cp && c.name === cn);
+                if (existing) existing.orderCount = (existing.orderCount || 0) + 1;
+                else if (cn && cp) state.customers.push({ name: cn, phone: cp, address: orderData.customerAddress,
+                    notes: orderData.customerNotes, orderCount: 1 });
+                saveState();
+                resetOrderForm();
+                navigateTo('orders');
+                renderDashboard();
+            }
+
+            // ============ PRINT ============
+            function printOrder(oid) {
+                state.currentPrintOrderId = oid;
+                state.currentPrintMode = state.settings.defaultPrintMode || 'invoice';
+                document.getElementById('print-preview-overlay').classList.remove('hidden');
+                document.getElementById('btn-mode-invoice').className = state.currentPrintMode === 'invoice' ?
+                    'px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white' :
+                    'px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-200 dark:bg-gray-700';
+                document.getElementById('btn-mode-receipt').className = state.currentPrintMode === 'receipt' ?
+                    'px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white' :
+                    'px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-200 dark:bg-gray-700';
+                const rs = document.getElementById('receipt-width-select');
+                rs.classList.toggle('hidden', state.currentPrintMode !== 'receipt');
+                rs.value = state.settings.receiptWidth || '80';
+                updatePrintPreview();
+            }
+
+            function switchPrintMode(mode) {
+                state.currentPrintMode = mode;
+                document.getElementById('btn-mode-invoice').className = mode === 'invoice' ?
+                    'px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white' :
+                    'px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-200 dark:bg-gray-700';
+                document.getElementById('btn-mode-receipt').className = mode === 'receipt' ?
+                    'px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white' :
+                    'px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-200 dark:bg-gray-700';
+                document.getElementById('receipt-width-select').classList.toggle('hidden', mode !== 'receipt');
+                updatePrintPreview();
+            }
+
+            function updateReceiptWidth() {
+                state.settings.receiptWidth = document.getElementById('receipt-width-select').value;
+                saveState();
+                updatePrintPreview();
+            }
+
+            function updatePrintPreview() {
+                const oid = state.currentPrintOrderId;
+                const order = state.orders.find(o => o.id === oid);
+                if (!order) return;
+                const preview = document.getElementById('print-preview-scroll');
+                const invoiceArea = document.getElementById('print-invoice-area');
+                const receiptArea = document.getElementById('print-receipt-area');
+                if (state.currentPrintMode === 'invoice') {
+                    const html = buildInvoiceHTML(order);
+                    preview.innerHTML = html;
+                    preview.style.width = '100%';
+                    preview.style.fontSize = '13px';
+                    preview.style.fontFamily = 'Inter,sans-serif';
+                    invoiceArea.innerHTML = html;
+                    invoiceArea.style.display = 'block';
+                    receiptArea.style.display = 'none';
+                } else {
+                    const html = buildReceiptHTML(order);
+                    preview.innerHTML = html;
+                    preview.style.width = state.settings.receiptWidth === '58' ? '58mm' : '80mm';
+                    preview.style.fontSize = '10px';
+                    preview.style.fontFamily = 'Courier New,monospace';
+                    preview.style.margin = '0 auto';
+                    receiptArea.innerHTML = html;
+                    receiptArea.style.display = 'block';
+                    receiptArea.style.width = state.settings.receiptWidth === '58' ? '58mm' : '80mm';
+                    invoiceArea.style.display = 'none';
+                }
+                // Generate QR & barcode in preview
+                setTimeout(() => {
+                    const qrEls = preview.querySelectorAll('.qr-placeholder');
+                    qrEls.forEach(el => { el.innerHTML = ''; try { new QRCode(el, { text: JSON.stringify({ id: order
+                                    .id, customer: order.customerName, total: order.total }), width: 70,
+                                height: 70, colorDark: '#000', colorLight: '#fff' }); } catch (e) {} });
+                    const bcEls = preview.querySelectorAll('.barcode-placeholder');
+                    bcEls.forEach(el => { el.innerHTML = ''; try { const svg = document.createElementNS(
+                                'http://www.w3.org/2000/svg', 'svg');
+                            el.appendChild(svg);
+                            JsBarcode(svg, order.id, { format: 'CODE128', width: 1.5, height: 30,
+                                fontSize: 8, margin: 2 }); } catch (e) {} });
+                }, 150);
+            }
+
+            function buildInvoiceHTML(order) {
+                const si = getStatusInfo(order.status);
+                return `
+            <div style="font-family:Inter,sans-serif;color:#000;max-width:100%;">
+              <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #059669;padding-bottom:10px;margin-bottom:14px;">
+                <div><div style="font-size:26px;font-weight:900;color:#059669;">${state.settings.storeLogo} ${state.settings.storeName}</div><div style="font-size:11px;color:#666;">Invoice · ${order.id}</div></div>
+                <div style="text-align:right;"><div style="font-size:13px;font-weight:700;">${new Date(order.createdAt).toLocaleDateString()}</div><div style="font-size:11px;color:#666;">${si.dot} ${order.status}</div></div>
+              </div>
+              <div style="margin-bottom:12px;padding:10px;background:#f9fafb;border-radius:8px;">
+                <div style="font-size:11px;font-weight:700;margin-bottom:3px;">Bill To:</div>
+                <div style="font-size:13px;font-weight:600;">${order.customerName}</div>
+                <div style="font-size:11px;color:#555;">📞 ${order.customerPhone}</div>
+                ${order.customerAddress?`<div style="font-size:11px;color:#555;">📍 ${order.customerAddress}</div>`:''}
+                ${order.customerNotes?`<div style="font-size:10px;color:#888;">📝 ${order.customerNotes}</div>`:''}
+              </div>
+              <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+                <thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:7px;font-size:10px;">#</th><th style="padding:7px;font-size:10px;">Product</th><th style="padding:7px;font-size:10px;text-align:center;">Qty</th><th style="padding:7px;font-size:10px;text-align:right;">Price</th><th style="padding:7px;font-size:10px;text-align:right;">Subtotal</th></tr></thead>
+                <tbody>${order.products.map((p,i)=>`<tr style="border-bottom:1px solid #e5e7eb;"><td style="padding:7px;font-size:11px;">${i+1}</td><td style="padding:7px;font-size:11px;">${p.name}</td><td style="padding:7px;font-size:11px;text-align:center;">${p.qty}</td><td style="padding:7px;font-size:11px;text-align:right;">${fmtCurrency(p.price)}</td><td style="padding:7px;font-size:11px;text-align:right;font-weight:600;">${fmtCurrency(p.qty*p.price)}</td></tr>`).join('')}</tbody>
+              </table>
+              ${order.discount?.value?`<div style="text-align:right;font-size:11px;color:#ef4444;">Discount: -${order.discount.type==='percent'?order.discount.value+'%':fmtCurrency(order.discount.value)}</div>`:''}
+              ${order.shippingCost?`<div style="text-align:right;font-size:11px;">Shipping: ${fmtCurrency(order.shippingCost)}</div>`:''}
+              <div style="text-align:right;border-top:2px solid #059669;padding-top:10px;font-size:20px;font-weight:900;color:#059669;">Total: ${fmtCurrency(order.total)}</div>
+              <div style="text-align:center;margin-top:8px;font-size:28px;font-weight:900;color:${order.isPaid?'#059669':'#ef4444'};border:3px solid ${order.isPaid?'#059669':'#ef4444'};display:inline-block;padding:6px 22px;border-radius:12px;transform:rotate(-8deg);">${order.isPaid?'PAID':'UNPAID'}</div>
+              <div class="qr-placeholder" style="margin-top:10px;text-align:center;"></div>
+              <div class="barcode-placeholder" style="margin-top:6px;text-align:center;"></div>
+              <div style="margin-top:14px;border-top:1px dashed #ccc;padding-top:8px;font-size:10px;color:#999;text-align:center;">Signature: ______________________ &nbsp; Date: _________</div>
+            </div>`;
+            }
+
+            function buildReceiptHTML(order) {
+                return `
+            <div style="font-family:'Courier New',monospace;text-align:center;line-height:1.4;">
+              <div style="font-weight:bold;font-size:12px;">${state.settings.storeName}</div>
+              <div style="font-size:9px;">${state.settings.storeLogo}</div>
+              <div style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:4px 0;margin:4px 0;font-size:10px;">RECEIPT · ${order.id}</div>
+              <div style="text-align:left;font-size:9px;">Date: ${new Date(order.createdAt).toLocaleDateString()}<br>Customer: ${order.customerName}<br>Phone: ${order.customerPhone}</div>
+              <div style="border-top:1px dashed #000;margin:4px 0;"></div>
+              <table style="width:100%;font-size:9px;text-align:left;"><thead><tr><th>Item</th><th>Qty</th><th style="text-align:right;">Price</th></tr></thead><tbody>${order.products.map(p=>`<tr><td>${p.name}</td><td>x${p.qty}</td><td style="text-align:right;">${fmtCurrency(p.price)}</td></tr>`).join('')}</tbody></table>
+              <div style="border-top:1px dashed #000;margin:4px 0;"></div>
+              ${order.discount?.value?`<div style="text-align:right;font-size:9px;">Discount: -${order.discount.type==='percent'?order.discount.value+'%':fmtCurrency(order.discount.value)}</div>`:''}
+              <div style="font-weight:bold;font-size:11px;text-align:right;">TOTAL: ${fmtCurrency(order.total)}</div>
+              <div style="font-size:14px;font-weight:bold;margin:4px 0;">${order.isPaid?'*** PAID ***':'*** UNPAID ***'}</div>
+              <div class="barcode-placeholder" style="margin:4px 0;"></div>
+              <div class="qr-placeholder" style="margin:4px 0;"></div>
+              <div style="font-size:8px;margin-top:6px;">Thank you!<br>Signature: ___________</div>
+            </div>`;
+            }
+
+            function doPrint() {
+                const area = state.currentPrintMode === 'invoice' ? document.getElementById('print-invoice-area') :
+                    document.getElementById('print-receipt-area');
+                area.style.position = 'absolute';
+                area.style.left = '0';
+                area.style.top = '0';
+                area.style.zIndex = '99999';
+                area.style.background = '#fff';
+                document.getElementById('print-preview-overlay').classList.add('hidden');
+                setTimeout(() => { window.print();
+                    setTimeout(() => { area.style.left = '-9999px';
+                        area.style.zIndex = ''; }, 400); }, 200);
+            }
+
+            function closePrintPreview() {
+                document.getElementById('print-preview-overlay').classList.add('hidden');
+                document.getElementById('print-invoice-area').style.display = 'none';
+                document.getElementById('print-receipt-area').style.display = 'none';
+            }
+
+            // ============ ANALYTICS ============
+            function renderAnalytics() {
+                const ctx = document.getElementById('analytics-chart')?.getContext('2d');
+                if (ctx) {
+                    if (window._analChart) window._analChart.destroy();
+                    const days = [];
+                    const revD = [];
+                    const profD = [];
+                    for (let i = 9; i >= 0; i--) {
+                        const d = new Date(Date.now() - i * 86400000);
+                        days.push(d.toLocaleDateString('en', { month: 'short', day: 'numeric' }));
+                        const od = state.orders.filter(o => new Date(o.createdAt).toDateString() === d
+                        .toDateString());
+                        revD.push(od.reduce((s, o) => s + o.total, 0));
+                        profD.push(od.reduce((s, o) => s + (o.profit || 0), 0));
+                    }
+                    window._analChart = new Chart(ctx, {
+                        type: 'line',
+                        data: { labels: days,
+                            datasets: [{ label: 'Revenue', data: revD, borderColor: '#10b981',
+                                backgroundColor: '#10b98120', fill: true, tension: 0.4 },
+                                { label: 'Profit', data: profD, borderColor: '#3b82f6',
+                                    backgroundColor: '#3b82f620', fill: true, tension: 0.4 }
+                            ] },
+                        options: { responsive: true, plugins: { legend: { labels: { font: { size: 10 } } } },
+                            scales: { y: { beginAtZero: true } }, maintainAspectRatio: false },
+                    });
+                }
+                const ctx2 = document.getElementById('top-products-chart')?.getContext('2d');
+                if (ctx2) {
+                    if (window._prodChart) window._prodChart.destroy();
+                    const prodMap = {};
+                    state.orders.forEach(o => o.products.forEach(p => { const k = p.name; if (!prodMap[k]) prodMap[
+                            k] = 0;
+                        prodMap[k] += p.qty; }));
+                    const sorted = Object.entries(prodMap).sort((a, b) => b[1] - a[1]).slice(0, 6);
+                    window._prodChart = new Chart(ctx2, {
+                        type: 'doughnut',
+                        data: { labels: sorted.map(e => e[0]), datasets: [{ data: sorted.map(e => e[1]),
+                                backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6',
+                                    '#ec4899'
+                                ] }] },
+                        options: { responsive: true, plugins: { legend: { position: 'bottom',
+                            labels: { font: { size: 9 } } } }, maintainAspectRatio: false },
+                    });
+                }
+                const custMap = {};
+                state.orders.forEach(o => { const k = o.customerPhone || o.customerName; if (!custMap[k]) custMap[k] = {
+                        name: o.customerName, phone: o.customerPhone, total: 0, count: 0 };
+                    custMap[k].total += o.total;
+                    custMap[k].count++; });
+                const topCust = Object.values(custMap).sort((a, b) => b.total - a.total).slice(0, 8);
+                document.getElementById('top-customers-list').innerHTML = topCust.length ? topCust.map(c => `
+              <div class="flex items-center justify-between py-1.5 border-b border-gray-100 dark:border-gray-700/50 last:border-0">
+                <div><span class="text-sm font-semibold">${c.name}</span><span class="text-[10px] text-gray-400 ml-2">${c.count} orders</span></div>
+                <span class="text-sm font-bold">${fmtCurrency(c.total)}</span>
+              </div>`).join('') :
+                    '<p class="text-gray-400 text-sm text-center">No data</p>';
+            }
+
+            // ============ SETTINGS ============
+            function renderSettings() {
+                document.getElementById('setting-store-name').value = state.settings.storeName || 'OrderFlow Pro';
+                document.getElementById('setting-store-logo').value = state.settings.storeLogo || '🛍️';
+                document.getElementById('setting-currency').value = state.settings.currency || '$';
+                document.getElementById('setting-print-mode').value = state.settings.defaultPrintMode || 'invoice';
+            }
+
+            function saveSettings() {
+                state.settings.storeName = document.getElementById('setting-store-name').value.trim() ||
+                    'OrderFlow Pro';
+                state.settings.storeLogo = document.getElementById('setting-store-logo').value.trim() || '🛍️';
+                state.settings.currency = document.getElementById('setting-currency').value;
+                state.settings.defaultPrintMode = document.getElementById('setting-print-mode').value;
+                saveState();
+                document.getElementById('currency-badge').textContent = state.settings.currency + ' ' + (state.settings
+                    .currency === '$' ? 'USD' : state.settings.currency === '€' ? 'EUR' : state.settings.currency ===
+                    '﷼' ? 'SAR' : 'AED');
+                showToast('Settings saved!', 'success');
+                renderDashboard();
+                renderOrders();
+            }
+
+            function exportData() {
+                const blob = new Blob([JSON.stringify({ _version: DATA_VERSION, orders: state.orders,
+                    customers: state.customers, settings: state.settings }, null, 2)], { type: 'application/json' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'orderflow-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+                a.click();
+                showToast('Backup exported!', 'success');
+            }
+
+            function importData(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = function(ev) {
+                    try {
+                        const data = JSON.parse(ev.target.result);
+                        if (data.orders && data.settings) {
+                            state.orders = data.orders;
+                            state.customers = data.customers || [];
+                            state.settings = { ...state.settings, ...(data.settings || {}) };
+                            saveState();
+                            showToast('Data restored!', 'success');
+                            navigateTo('dashboard');
+                        } else showToast('Invalid backup file', 'error');
+                    } catch (err) { showToast('Failed to parse file', 'error'); }
+                };
+                reader.readAsText(file);
+                e.target.value = '';
+            }
+
+            function resetAllData() {
+                showConfirm('Reset All Data', 'This will delete everything permanently!', '🗑️', () => {
+                    state.orders = [];
+                    state.customers = [];
+                    saveState();
+                    navigateTo('dashboard');
+                    showToast('All data cleared', 'error');
+                });
+            }
+
+            // ============ DARK MODE ============
+            function toggleDarkMode() {
+                state.settings.darkMode = !state.settings.darkMode;
+                applyDarkMode();
+                saveState();
+            }
+
+            function applyDarkMode() {
+                const html = document.documentElement;
+                const btn = document.getElementById('btn-dark');
+                if (state.settings.darkMode) { html.classList.add('dark');
+                    document.body.classList.add('dark-mode');
+                    btn.textContent = '☀️'; } else { html.classList.remove('dark');
+                    document.body.classList.remove('dark-mode');
+                    btn.textContent = '🌙'; }
+            }
+
+            // ============ LANGUAGE ============
+            function toggleLang() {
+                state.settings.language = state.settings.language === 'ar' ? 'en' : 'ar';
+                applyLanguage();
+                saveState();
+                refreshScreen(currentScreen);
+            }
+
+            function applyLanguage() {
+                const isAr = state.settings.language === 'ar';
+                document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+                document.getElementById('btn-lang').textContent = isAr ? 'EN' : 'AR';
+                document.getElementById('header-title').textContent = isAr ? 'أوردر فلو برو' : 'OrderFlow Pro';
+            }
+
+            // ============ KEYBOARD SHORTCUTS ============
+            document.addEventListener('keydown', function(e) {
+                if (e.ctrlKey && e.key === 'n') { e.preventDefault();
+                    navigateTo('add-order'); }
+                if (e.ctrlKey && e.key === 'f') { e.preventDefault();
+                    navigateTo('orders');
+                    document.getElementById('order-search')?.focus(); }
+                if (e.ctrlKey && e.key === 'e') { e.preventDefault();
+                    exportData(); }
+                if (e.key === 'Escape') {
+                    if (!document.getElementById('print-preview-overlay').classList.contains('hidden'))
+                        closePrintPreview();
+                    if (!document.getElementById('confirm-overlay').classList.contains('hidden')) closeConfirm();
+                    if (currentScreen === 'add-order') navigateTo('orders');
+                    document.getElementById('autocomplete-dropdown')?.classList.add('hidden');
+                }
+            });
+
+            // ============ CLICK OUTSIDE ============
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('#autocomplete-dropdown') && !e.target.closest('#cust-name'))
+                    document.getElementById('autocomplete-dropdown')?.classList.add('hidden');
+            });
+
+            // ============ INIT ============
+            function init() {
+                loadState();
+                applyDarkMode();
+                applyLanguage();
+                document.getElementById('currency-badge').textContent = state.settings.currency + ' ' + (state.settings
+                    .currency === '$' ? 'USD' : state.settings.currency === '€' ? 'EUR' : state.settings.currency ===
+                    '﷼' ? 'SAR' : 'AED');
+                document.getElementById('products-container').innerHTML = '';
+                addProductRow();
+                updateOrderTotal();
+                renderDashboard();
+                if (window.history && window.history.pushState) window.history.pushState({ screen: 'dashboard' }, '',
+                    '');
+                console.log('🚀 OrderFlow Pro ready!');
+                console.log('   Advanced Orders · Print (A4/Receipt) · Analytics · Dark Mode · RTL · Backup');
+            }
+
+            // ============ GLOBAL EXPOSURES ============
+            window.navigateTo = navigateTo;
+            window.toggleDarkMode = toggleDarkMode;
+            window.toggleLang = toggleLang;
+            window.addProductRow = addProductRow;
+            window.updateOrderTotal = updateOrderTotal;
+            window.saveOrder = saveOrder;
+            window.editOrder = editOrder;
+            window.deleteOrder = deleteOrder;
+            window.duplicateOrder = duplicateOrder;
+            window.cycleStatus = cycleStatus;
+            window.printOrder = printOrder;
+            window.doPrint = doPrint;
+            window.closePrintPreview = closePrintPreview;
+            window.switchPrintMode = switchPrintMode;
+            window.updateReceiptWidth = updateReceiptWidth;
+            window.exportData = exportData;
+            window.importData = importData;
+            window.resetAllData = resetAllData;
+            window.saveSettings = saveSettings;
+            window.renderOrders = renderOrders;
+            window.debouncedRenderOrders = debouncedRenderOrders;
+            window.renderDashboard = renderDashboard;
+            window.renderAnalytics = renderAnalytics;
+            window.renderSettings = renderSettings;
+            window.showToast = showToast;
+            window.showConfirm = showConfirm;
+            window.closeConfirm = closeConfirm;
+            window.fillCustomer = fillCustomer;
+            window.autocompleteCustomer = autocompleteCustomer;
+            window.toggleBulkMode = toggleBulkMode;
+            window.toggleBulkSelect = toggleBulkSelect;
+            window.bulkDelete = bulkDelete;
+            window.bulkPrint = bulkPrint;
+            window.clearFilters = clearFilters;
+            window.resetOrderForm = resetOrderForm;
+
+            init();
+        })();
+    </script>
+</body>
+</html>
